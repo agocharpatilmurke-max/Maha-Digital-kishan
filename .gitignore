@@ -1,0 +1,5 @@
+.env
+**/db.properties
+backend/target/
+ci.yml
+*.zip
