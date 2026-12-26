@@ -5,3 +5,7 @@
 4. Admin: UPDATE users SET role='ADMIN' WHERE email='...';
 5. Backup daily: docker compose exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" maha_digital_kisan' > backup.sql  (also copy the uploads volume)
 Optional virus scan needs ClamAV added to the image, then MDK_CLAMSCAN=true.
+
+## Backup
+`sh scripts/backup.sh` saves the database and uploads. `sh scripts/restore.sh backups/<folder>` restores them.
+Copy backups off the server and keep `.env` somewhere safe and separate.

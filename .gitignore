@@ -3,3 +3,4 @@
 backend/target/
 ci.yml
 *.zip
+backups/
