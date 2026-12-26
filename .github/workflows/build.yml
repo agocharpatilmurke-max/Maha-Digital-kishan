@@ -54,6 +54,9 @@ jobs:
           curl -sf -H "$C" "${H[@]}" -d "{\"action\":\"revoke\",\"id\":\"$CARD\"}" $B/api/admin/action
           curl -sf "$B/api/verify?id=$CARD" | grep -q REVOKED
           curl -sf -H "$C" $B/api/me > /dev/null; echo "profile, upload, support and admin ok"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Browser test on the real app
         run: |
           pip install playwright==1.49.1
