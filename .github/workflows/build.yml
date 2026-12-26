@@ -87,3 +87,12 @@ jobs:
         with:
           name: sample-card
           path: card.pdf
+  test-link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: One-command test start (used by Codespaces)
+        run: |
+          sh scripts/start-test.sh
+          curl -sf http://localhost:8080/ | grep -q 'MAHA DIGITAL KISAN'
