@@ -17,6 +17,7 @@ with sync_playwright() as p:
         form.locator("[type=checkbox]").check()
         form.locator("button").click()
         expect(page.locator("#profile")).to_be_visible()
+        expect(page.locator("#profile [name=fullName]")).to_have_value("नमुना शेतकरी")
 
         for field, value in (("village", "गुजरी"), ("taluka", "बिलोली"), ("district", "नांदेड")):
             page.locator(f"#profile [name={field}]").fill(value)

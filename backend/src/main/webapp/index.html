@@ -125,7 +125,7 @@ function paint(){
  if(me){const p=me.profile,done=p.fullName&&p.village&&p.taluka&&p.district&&p.photo;$("#regStatus").textContent=t("नोंदणी स्थिती: ","Registration status: ")+(done?t("पूर्ण","Complete"):t("अपूर्ण (गाव, तालुका, जिल्हा व फोटो भरा)","Incomplete (add village, taluka, district and photo)"))}
 }
 async function refresh(){const r=await api("api/me");me=r.ok&&r.data?r.data:null;
- if(me)for(const i of $("#profile").elements)if(i.name&&document.activeElement!==i)i.value=me.profile[i.name]||(i.name==="state"?"Maharashtra":"");
+ if(me){for(const i of $("#profile").elements)if(i.name&&document.activeElement!==i)i.value=me.profile[i.name]||(i.name==="state"?"Maharashtra":"")}
  else $("#profile").reset();
  paint();if(me?.user.role==="ADMIN")adminLoad()}
 async function act(action,id,text){const r=await post("api/admin/action",{action,id:String(id),text});toast(r.ok?"✅":r.status?why(r.status):offline());if(r.ok)adminLoad()}
