@@ -1,0 +1,8 @@
+{
+  "name": "MAHA DIGITAL KISAN",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "forwardPorts": [8080],
+  "portsAttributes": { "8080": { "label": "MAHA DIGITAL KISAN", "onAutoForward": "openBrowser" } },
+  "postStartCommand": "sh scripts/start-test.sh"
+}
