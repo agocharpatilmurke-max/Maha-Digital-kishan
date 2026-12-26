@@ -1,0 +1,5 @@
+db.url=jdbc:mysql://localhost:3306/maha_digital_kisan?useSSL=true&serverTimezone=Asia/Kolkata
+db.username=mdk_app
+db.password=CHANGE_THIS_LOCAL_PASSWORD
+app.uploadDir=/var/lib/maha-digital-kisan/uploads
+payment.mode=DISABLED

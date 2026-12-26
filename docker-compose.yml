@@ -1,0 +1,24 @@
+services:
+  db:
+    image: mysql:8.4
+    environment: {MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}", MYSQL_DATABASE: maha_digital_kisan, MYSQL_USER: mdk_app, MYSQL_PASSWORD: "${MDK_DB_PASSWORD}"}
+    volumes: [dbdata:/var/lib/mysql, ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql, ./database/upgrade_v8.sql:/docker-entrypoint-initdb.d/upgrade_v8.sql, ./database/upgrade_v9.sql:/docker-entrypoint-initdb.d/upgrade_v9.sql]
+    restart: unless-stopped
+  app:
+    build: .
+    env_file: .env
+    environment:
+      MDK_DB_URL: jdbc:mysql://db:3306/maha_digital_kisan?useSSL=false&allowPublicKeyRetrieval=true
+      MDK_DB_USER: mdk_app
+      MDK_BASE_URL: https://${DOMAIN}
+      MDK_BEHIND_PROXY: "true"
+    volumes: [uploads:/var/lib/maha-digital-kisan/uploads]
+    depends_on: [db]
+    restart: unless-stopped
+  web:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:8080
+    ports: ["80:80","443:443"]
+    volumes: [caddy:/data]
+    restart: unless-stopped
+volumes: {dbdata: {}, uploads: {}, caddy: {}}

@@ -1,0 +1,89 @@
+name: Build and test
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test settings (throwaway values)
+        run: |
+          cat > .env <<EOF
+          DOMAIN=localhost
+          DB_ROOT_PASSWORD=ci-root-pass
+          MDK_DB_PASSWORD=ci-app-pass
+          MDK_FILE_KEY=$(openssl rand -base64 32)
+          RAZORPAY_WEBHOOK_SECRET=ci-secret
+          EOF
+          printf 'services:\n  app:\n    ports: ["8080:8080"]\n' > ci.yml
+      - name: Build and start app with MySQL
+        run: docker compose -f docker-compose.yml -f ci.yml up -d --build db app
+      - name: End to end test
+        run: |
+          set -euo pipefail
+          B=http://localhost:8080
+          H=(-H 'X-Requested-With: mdk' -H 'Content-Type: application/json')
+          sql(){ docker compose exec -T db mysql -uroot -pci-root-pass -N maha_digital_kisan -e "$1"; }
+          for i in $(seq 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${H[@]}" -d '{"email":"no@example.com","password":"x"}' $B/api/auth/login || true)
+            [ "$code" = 401 ] && break; [ "$code" = 429 ] && sleep 60; sleep 5
+          done
+          [ "$code" = 401 ]; echo "database connected"
+          sleep 61
+          curl -sf -D head.txt "${H[@]}" -d '{"email":"ci@example.com","password":"ci-password-123","fullName":"नमुना शेतकरी","village":"गुजरी","taluka":"बिलोली","district":"नांदेड"}' $B/api/register
+          C="Cookie: $(grep -i '^set-cookie:' head.txt | tail -1 | sed 's/^[^:]*: //; s/;.*//')"
+          curl -sf -H "$C" $B/api/me | grep -q 'नमुना'; echo "register and session ok"
+          curl -sf -H "$C" "${H[@]}" -d '{"cardType":"FARMER_ID"}' $B/api/orders; echo
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$C" $B/api/cards/none/download)" = 403 ]; echo "unpaid download locked"
+          sql "UPDATE card_orders SET provider_order_id='order_ci'"
+          BODY='{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_ci","order_id":"order_ci","amount":1800,"currency":"INR"}}}}'
+          SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac ci-secret | awk '{print $NF}')
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Razorpay-Signature: bad' -d "$BODY" $B/api/webhook/razorpay)" = 403 ]; echo "bad signature rejected"
+          curl -sf -H "X-Razorpay-Signature: $SIG" -d "$BODY" $B/api/webhook/razorpay
+          CARD=$(sql "SELECT public_card_id FROM farmer_cards")
+          curl -sf -H "$C" -o card.pdf $B/api/cards/$CARD/download
+          head -c 4 card.pdf | grep -q '%PDF'; echo "paid download ok"
+          curl -sf "$B/api/verify?id=$CARD" | grep -q 'VALID SERVICE RECORD'; echo "QR verification ok"
+          curl -sf -H "$C" "${H[@]}" -d '{"fullName":"नमुना शेतकरी","village":"गुजरी","taluka":"बिलोली","district":"नांदेड","dob":"1990-01-01","pincode":"431710"}' $B/api/me
+          UP=(-H "$C" -H 'X-Requested-With: mdk' -F "file=@backend/src/main/webapp/assets/icons/icon-192.png")
+          curl -sf "${UP[@]}" $B/api/documents
+          curl -sf -H "$C" "${H[@]}" -d '{"kind":"HELP","message":"ci test request"}' $B/api/support
+          sql "UPDATE users SET role='ADMIN'"
+          curl -sf -H "$C" $B/api/admin/data > /dev/null
+          curl -sf -H "$C" "$B/api/admin/report?range=day" > /dev/null
+          curl -sf -H "$C" "${H[@]}" -d "{\"action\":\"revoke\",\"id\":\"$CARD\"}" $B/api/admin/action
+          curl -sf "$B/api/verify?id=$CARD" | grep -q REVOKED
+          curl -sf -H "$C" $B/api/me > /dev/null; echo "profile, upload, support and admin ok"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Browser test on the real app
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+          sleep 61
+          python tests/ui_test.py
+      - name: Backup and restore test
+        run: |
+          set -euo pipefail
+          sql(){ docker compose exec -T db mysql -uroot -pci-root-pass -N maha_digital_kisan -e "$1"; }
+          count(){ sql "SELECT CONCAT((SELECT COUNT(*) FROM users),'-',(SELECT COUNT(*) FROM documents),'-',(SELECT COUNT(*) FROM farmer_cards))"; }
+          before=$(count)
+          dir=$(sh scripts/backup.sh)
+          sql "DROP DATABASE maha_digital_kisan; CREATE DATABASE maha_digital_kisan"
+          sh scripts/restore.sh "$dir"
+          [ "$(count)" = "$before" ]; echo "backup and restore ok ($before)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ui-*.png
+          if-no-files-found: ignore
+      - name: Server log if something failed
+        if: failure()
+        run: docker compose logs --tail=150 app db
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: sample-card
+          path: card.pdf

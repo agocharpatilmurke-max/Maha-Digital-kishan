@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "MAHA DIGITAL KISAN",
+  "short_name": "Maha Kisan",
+  "description": "Independent digital farmer services platform",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f8f1",
+  "theme_color": "#0d4a2b",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
