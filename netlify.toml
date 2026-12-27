@@ -1,5 +1,5 @@
 [build]
-  publish = "backend/src/main/webapp"
+  publish = "web"
   command = ""
 
 [functions]

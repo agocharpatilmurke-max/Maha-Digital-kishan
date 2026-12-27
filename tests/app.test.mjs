@@ -62,3 +62,34 @@ test("Farmer ID text is parsed and Aadhaar is never returned", async () => {
     village: "गुजरी", taluka: "बिलोली", district: "नांदेड", address: "गुजरी, बिलोली, नांदेड", landInfo: "गट नं. 10, क्षेत्र 0.50 हे.आर" });
   assert.ok(!JSON.stringify(got).includes("000011112222"));
 });
+
+test("Farmer ID sign-in, admin issues a card, a changed card replaces the old one", async () => {
+  const env = { MDK_FILE_KEY: "k".repeat(40), MDK_ADMIN_EMAIL: "admin@example.com", MDK_ADMIN_PASSWORD: "admin-password-1" };
+  const app = createApp({ store: memoryStore(), env, qr: async () => "<svg></svg>" });
+  const client = () => { let cookie = ""; return async (path, body) => {
+    const r = await app(new Request("http://x/api/" + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { cookie, "x-requested-with": "mdk" } }));
+    const c = r.headers.get("set-cookie"); if (c) cookie = c.split(";")[0];
+    return { status: r.status, data: r.headers.get("content-type").includes("json") ? await r.json() : await r.text() };
+  }; };
+  const farmer = client(), admin = client();
+  const reg = { farmerId: "11112222333", mobile: "9000000001", aadhaarLast4: "5678", password: "password-123", fullName: "नमुना" };
+  assert.equal((await farmer("register", { ...reg, aadhaarLast4: "123456789012" })).status, 400, "full Aadhaar is refused");
+  assert.equal((await farmer("register", reg)).status, 201);
+  assert.equal((await client()("register", reg)).status, 409);
+  assert.equal((await client()("auth/login", { farmerId: "11112222333", password: "password-123" })).status, 200);
+  assert.equal((await client()("forgot", { farmerId: "11112222333", mobile: "9000000001" })).status, 200);
+  const profile = { fullName: "नमुना", farmerReference: "11112222333", aadhaarLast4: "5678", mobile: "9000000001", village: "गुजरी", taluka: "बिलोली", district: "नांदेड" };
+  await farmer("me", profile);
+  await admin("auth/login", { farmerId: "admin@example.com", password: "admin-password-1" });
+  const pay = async () => { await farmer("orders", { cardType: "FARMER_ID" }); const p = (await admin("admin/data")).data.pending[0]; assert.equal((await admin("admin/action", { action: "cash", id: p.id })).status, 200); };
+  await pay();
+  assert.equal((await farmer("orders", { cardType: "FARMER_ID" })).status, 409, "unchanged card is not charged twice");
+  await farmer("me", { ...profile, village: "आरळी" });
+  await pay();
+  const orders = (await farmer("me")).data.orders;
+  assert.equal(orders.filter((o) => o.cardId && !o.revoked).length, 1);
+  const live = orders.find((o) => !o.revoked), old = orders.find((o) => o.revoked);
+  assert.equal((await farmer(`cards/${live.cardId}/download`)).status, 200);
+  assert.equal((await farmer(`cards/${old.cardId}/download`)).status, 403);
+  assert.equal((await farmer("admin/action", { action: "cash", id: "x:y" })).status, 403);
+});
