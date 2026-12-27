@@ -87,6 +87,7 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot("7-card")
         page.goto(BASE + "#home")
+        expect(page.locator("#home")).to_be_visible()  # wait for the session to load before tapping
         page.click("#menu")
         expect(page.locator("#drawer")).to_be_visible()
         shot("8-menu")
