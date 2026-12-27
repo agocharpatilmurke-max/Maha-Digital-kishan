@@ -84,9 +84,9 @@ export function createApp({ store, env, qr, fetcher = fetch }) {
   const allUsers = async () => (await Promise.all((await store.keys("u/")).map(get))).filter(Boolean);
 
   function encryptionKey() {
-    const k = Buffer.from(env.MDK_FILE_KEY ?? "", "base64");
-    if (k.length !== 32) throw new Fail(503, "File storage is not set up");
-    return k;
+    const secret = env.MDK_FILE_KEY ?? "";
+    if (secret.length < 32) throw new Fail(503, "File storage is not set up");
+    return createHash("sha256").update(secret).digest();
   }
   const seal = (b) => { const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", encryptionKey(), iv); const d = Buffer.concat([c.update(b), c.final()]); return Buffer.concat([iv, c.getAuthTag(), d]); };
   const open = (b) => { const d = createDecipheriv("aes-256-gcm", encryptionKey(), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]); };
