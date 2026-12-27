@@ -98,24 +98,29 @@ export function createApp({ store, env, qr, fetcher = fetch }) {
   }
   const publicOrder = (o) => ({ orderId: o.orderId, type: o.type, status: o.status, amount: "1800", created: o.created, paidAt: o.paidAt ?? "",
     cardId: o.card?.id ?? "", cardNo: o.card?.no ?? "", issued: o.card?.issued ?? "", revoked: o.card?.revoked ? "yes" : "",
-    holder: o.card?.holder ?? "", village: o.card?.village ?? "", taluka: o.card?.taluka ?? "", district: o.card?.district ?? "" });
-  const snapshot = (u) => ({ holder: u.profile.fullName, guardian: u.profile.guardianName, village: u.profile.village, taluka: u.profile.taluka, district: u.profile.district, photo: u.profile.photo });
+    holder: o.card?.holder ?? "", farmerReference: o.card?.farmerReference ?? "", village: o.card?.village ?? "", taluka: o.card?.taluka ?? "", district: o.card?.district ?? "" });
+  const snapshot = (u) => ({ holder: u.profile.fullName, guardian: u.profile.guardianName, village: u.profile.village, taluka: u.profile.taluka, district: u.profile.district, photo: u.profile.photo, dob: u.profile.dob, farmerReference: u.profile.farmerReference, landInfo: u.profile.landInfo });
 
   async function cardPage(u, o, url) {
     const c = o.card;
     let photo = "";
     if (c.photo) { const d = u.documents.find((x) => x.id === c.photo); if (d) photo = `data:${d.type};base64,${open(await store.getBytes("f/" + u.id + "/" + d.id)).toString("base64")}`; }
     const code = await qr(`${env.MDK_BASE_URL || url.origin}/index.html?id=${c.id}`);
-    const rows = [["नाव", c.holder], ["वडील/पती", c.guardian], ["गाव", c.village], ["तालुका", c.taluka], ["जिल्हा", c.district]];
+    const logo = `${url.origin}/assets/logos/${o.type === "MAHA_ID" ? "maha" : "farmer"}.svg`;
+    const dob = c.dob ? c.dob.split("-").reverse().join("-") : "";
+    const rows = (list) => list.filter(([, v]) => v).map(([k, v]) => `<p><span>${k}</span><b>${esc(v)}</b></p>`).join("");
     return `<!doctype html><html lang="mr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>सेवा कार्ड ${esc(c.no)}</title>
 <style>body{font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eef5ec;margin:0;padding:12px;color:#10301f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.c{width:86mm;height:54mm;box-sizing:border-box;margin:8px auto;background:#fff;border:1mm solid #e3a51a;border-radius:3mm;overflow:hidden;font-size:8pt;position:relative}
-h1{margin:0;background:#0d4a2b;color:#fff;font-size:10pt;padding:2mm 3mm}.t{font-weight:700;padding:1mm 3mm;color:#0d4a2b;font-size:9pt}.r{display:flex;gap:3mm;padding:0 3mm}
-img,.ph{width:20mm;height:25mm;object-fit:cover;border:.4mm solid #e3a51a}p{margin:.6mm 0}.n{position:absolute;bottom:1.5mm;left:3mm;right:3mm;font-size:6.5pt}svg{width:28mm;height:28mm}
-nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#0d4a2b;color:#fff;text-decoration:none;margin:4px;display:inline-block}@media print{body{background:#fff;padding:0}nav{display:none}}</style>
+.c{width:86mm;height:54mm;box-sizing:border-box;margin:10px auto;border-radius:3.5mm;overflow:hidden;position:relative;background:linear-gradient(145deg,#fff 45%,#e6f4de);box-shadow:0 8px 22px #0d4a2b40;border:.5mm solid #d99a0b;font-size:7pt;line-height:1.3}
+header{display:flex;align-items:center;gap:2mm;height:11mm;padding:0 3mm;color:#fff;background:linear-gradient(120deg,#052e1b,#167a40);border-bottom:.9mm solid #f5b301}header img{width:9mm;height:9mm}header b{font-size:9.5pt;display:block}header small{color:#ffd66b;font-size:6.5pt}
+.r{display:flex;gap:3mm;padding:2mm 3mm 0}.ph{width:19mm;height:25mm;object-fit:cover;border:.5mm solid #d99a0b;border-radius:2mm;background:#dfe9da;flex:none}
+p{margin:0 0 .7mm;display:flex;gap:1.5mm}p span{color:#4d6b57;flex:none;min-width:12mm}
+.id{position:absolute;left:0;right:0;bottom:4.2mm;background:#0d4a2b;color:#fff;display:flex;justify-content:space-between;padding:.8mm 3mm;font-weight:700;letter-spacing:.3px}.id span{color:#ffd66b}
+.n{position:absolute;bottom:.8mm;left:3mm;right:3mm;font-size:6pt;text-align:center;color:#a3261b}svg{width:25mm;height:25mm;flex:none}.w{position:absolute;right:-7mm;bottom:2mm;width:34mm;opacity:.08}
+nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#0d4a2b;color:#fff;text-decoration:none;margin:4px;display:inline-block}@media print{body{background:#fff;padding:0}nav{display:none}.c{box-shadow:none;break-inside:avoid}}</style>
 <nav><button onclick="print()">प्रिंट / PDF जतन करा</button><a href="/index.html#cards">परत</a></nav>
-<div class="c"><h1>MAHA DIGITAL KISAN</h1><div class="t">${TYPES[o.type]}</div><div class="r">${photo ? `<img alt="फोटो" src="${photo}">` : '<div class="ph"></div>'}<div>${rows.map(([k, v]) => `<p>${k}: ${esc(v)}</p>`).join("")}</div></div><div class="n">खाजगी सेवा कार्ड. शासकीय ओळखपत्र नाही.</div></div>
-<div class="c"><h1>कार्ड तपशील</h1><div class="r" style="padding-top:3mm"><div><p>कार्ड क्रमांक: <b>${esc(c.no)}</b></p><p>दिनांक: ${esc(c.issued.slice(0, 10))}</p><p>तपासणीसाठी QR स्कॅन करा.</p></div>${code}</div><div class="n">हा शासकीय दस्तऐवज नाही.</div></div></html>`;
+<div class="c"><header><img alt="" src="${logo}"><div><b>${TYPES[o.type]}</b><small>MAHA DIGITAL KISAN • खाजगी सेवा</small></div></header><div class="r">${photo ? `<img class="ph" alt="फोटो" src="${photo}">` : '<div class="ph"></div>'}<div>${rows([["नाव", c.holder], ["जन्म", dob], ["वडील/पती", c.guardian], ["गाव", c.village], ["तालुका", c.taluka], ["जिल्हा", c.district]])}</div></div><div class="id"><span>कार्ड क्र.</span>${esc(c.no)}</div><div class="n">खाजगी सेवा कार्ड. शासकीय ओळखपत्र नाही.</div></div>
+<div class="c"><header><img alt="" src="${logo}"><div><b>कार्ड तपशील</b><small>दिनांक: ${esc(c.issued.slice(0, 10))}</small></div></header><img class="w" alt="" src="${logo}"><div class="r">${code}<div>${rows([["Farmer ID संदर्भ", c.farmerReference], ["जमीन", c.landInfo]])}<p>तपासणीसाठी QR स्कॅन करा.</p></div></div><div class="n">हा शासकीय दस्तऐवज नाही. Not a government document.</div></div></html>`;
   }
 
   async function createOrder(u, type) {
