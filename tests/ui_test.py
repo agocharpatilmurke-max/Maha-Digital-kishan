@@ -27,12 +27,25 @@ with sync_playwright() as p:
         page.reload()
         expect(page.locator("#profile [name=village]")).to_have_value("गुजरी")
 
+        # synthetic Farmer-ID-like PDF: no real person's data
+        maker = browser.new_page()
+        maker.set_content("<canvas id=c width=120 height=170></canvas><script>const g=c.getContext('2d');g.fillStyle='#964';g.fillRect(0,0,120,170)</script>")
+        face = maker.evaluate("c.toDataURL('image/png')")
+        maker.set_content(f"<body style='font:20px sans-serif'><img src='{face}' style='width:110px;height:156px'><p>Name : Namuna Ramrao Shetkari</p><p>DOB : 01-02-1990</p><p>Mobile : 9000000001</p><p>Farmer ID 11112222333</p><p>Gujari, Biloli, Nanded - 431710</p>")
+        sample = maker.pdf()
+        maker.close()
+        page.set_input_files("#idPdf", files=[{"name": "sample.pdf", "mimeType": "application/pdf", "buffer": sample}])
+        expect(page.locator("#idMsg")).to_contain_text("✅", timeout=90000)
+        expect(page.locator("#profile [name=farmerReference]")).to_have_value("11112222333")
+        expect(page.locator("#profile [name=dob]")).to_have_value("1990-02-01")
+        expect(page.locator("#idMsg")).to_contain_text("फोटो जतन झाला")
+
         page.click('nav a[href="#scanner"]')
         page.set_input_files("#file", "backend/src/main/webapp/assets/icons/icon-192.png")
         page.click("#upload")
         expect(page.locator("#toast")).to_contain_text("✅", timeout=15000)
         page.reload()
-        expect(page.locator("#docs a")).to_have_count(1)
+        expect(page.locator("#docs a")).to_have_count(2)
 
         page.click('nav a[href="#cards"]')
         page.click("#pay")

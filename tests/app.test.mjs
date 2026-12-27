@@ -53,3 +53,12 @@ test("register, order, pay, download, verify, admin", async () => {
   assert.equal((await call("auth/logout", { cookie, body: {} })).status, 200);
   assert.equal((await call("me", { cookie })).status, 401);
 });
+
+test("Farmer ID text is parsed and Aadhaar is never returned", async () => {
+  await import("../backend/src/main/webapp/assets/farmer-id.js");
+  const text = ["नाव : नमुना", "Namuna Ramrao Shetkari", "DOB : 01-02-1990", "Mobile : 9000000001", "Aadhaar No :", "000011112222", "Farmer ID 11112222333", "Gujari, Biloli, Nanded - 431710", "Nanded Biloli Gujari 10 0.50"].join("\n");
+  const got = globalThis.parseFarmerId(text, "नाव : नमुना रामराव शेतकरी\nगुजरी , बिलोली , नांदेड");
+  assert.deepEqual(got, { fullName: "नमुना रामराव शेतकरी / Namuna Ramrao Shetkari", dob: "1990-02-01", mobile: "9000000001", farmerReference: "11112222333", pincode: "431710",
+    village: "गुजरी", taluka: "बिलोली", district: "नांदेड", address: "गुजरी, बिलोली, नांदेड", landInfo: "गट नं. 10, क्षेत्र 0.50 हे.आर" });
+  assert.ok(!JSON.stringify(got).includes("000011112222"));
+});
