@@ -96,3 +96,26 @@ jobs:
         run: |
           sh scripts/start-test.sh
           curl -sf http://localhost:8080/ | grep -q 'MAHA DIGITAL KISAN'
+  netlify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install && npm test
+      - name: Browser test with Netlify's local server
+        run: |
+          npm install -g netlify-cli
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+          export MDK_FILE_KEY=$(openssl rand -base64 32)
+          netlify dev --offline --port 8888 > netlify.log 2>&1 &
+          for i in $(seq 90); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8888/api/verify?id=x')" = 404 ] && break; sleep 2
+          done
+          BASE=http://localhost:8888/ python tests/ui_test.py || { tail -60 netlify.log; exit 1; }

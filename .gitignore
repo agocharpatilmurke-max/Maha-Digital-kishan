@@ -4,3 +4,5 @@ backend/target/
 ci.yml
 *.zip
 backups/
+node_modules/
+.netlify/

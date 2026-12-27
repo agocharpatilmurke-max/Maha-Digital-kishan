@@ -1,7 +1,8 @@
 """Real browser against the real app and database (run by GitHub Actions)."""
+import os
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "http://localhost:8080/"
+BASE = os.environ.get("BASE", "http://localhost:8080/")
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -29,7 +30,7 @@ with sync_playwright() as p:
         page.click('nav a[href="#scanner"]')
         page.set_input_files("#file", "backend/src/main/webapp/assets/icons/icon-192.png")
         page.click("#upload")
-        expect(page.locator("#docs")).to_contain_text(".")
+        expect(page.locator("#toast")).to_contain_text("✅", timeout=15000)
         page.reload()
         expect(page.locator("#docs a")).to_have_count(1)
 
