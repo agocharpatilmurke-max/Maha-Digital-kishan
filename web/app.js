@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s),H={"X-Requested-With":"mdk"};
 let lang=localStorage.getItem("lang")||"mr",me=null,lastCard="";
 const t=(mr,en)=>lang==="mr"?mr:en;
-const PUBLIC=["login","register","forgot","about","status","updates"];
+const PUBLIC=["login","adminlogin","register","forgot","about","status","updates"];
 const toast=m=>{$("#toast").textContent=m;clearTimeout(toast.h);toast.h=setTimeout(()=>$("#toast").textContent="",5000)};
 async function api(url,opt){try{const r=await fetch("api/"+url,{credentials:"same-origin",...opt,headers:{...H,...opt?.headers}});return{ok:r.ok,status:r.status,data:await r.json().catch(()=>null)}}catch{return{ok:false,status:0}}}
 const post=(url,body)=>api(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
@@ -14,7 +14,7 @@ const link=(text,href)=>{const a=el("a",text,"btn");a.href=href;return a};
 async function refresh(){const r=await api("me");me=r.ok?r.data:null;paint()}
 function paint(){
  const d=me||{},p=d.profile||{},orders=d.orders||[];
- $("#adminLink").hidden=d.user?.role!=="ADMIN";$("#menu").style.visibility=me?"visible":"hidden";
+ $("#adminLink").hidden=d.user?.role!=="ADMIN";$("#meLink").hidden=!me;
  $("#hello").textContent=me?`🙏 ${p.fullName} • Farmer ID ${p.farmerReference||"-"}`:"";
  $("#who").textContent=me?`${p.fullName}\nFarmer ID: ${p.farmerReference||"-"}\n${t("मोबाईल","Mobile")}: ${p.mobile||"-"}`:"";$("#who").style.whiteSpace="pre-line";
  $("#photoState").textContent=p.photo?t("✅ फोटो जतन आहे","✅ Photo saved"):"";
@@ -23,19 +23,20 @@ function paint(){
  list("#history",orders,(r,o)=>r.textContent=`${o.created.slice(0,10)} • ₹18 • ${PS[o.status]||o.status}`);
  list("#tickets",d.tickets,(r,x)=>r.textContent=`${x.kind} • ${x.status}: ${x.message}${x.reply?" → "+x.reply:""}`);
  checks()}
-function fillForm(){const f=$("#applyForm").elements;for(const i of f)if(i.name)i.value=me?.profile[i.name]||""}
+let scanned="";
+function fillForm(){scanned="";const f=$("#applyForm").elements;for(const i of f)if(i.name)i.value=me?.profile[i.name]||""}
 function checks(){const f=$("#applyForm").elements;
- for(const[id,ok]of[["#cName",f.fullName.value.trim().length>1],["#cId",/^\d{11}$/.test(f.farmerReference.value)],["#cMob",/^\d{10}$/.test(f.mobile.value)],["#cPhoto",!!me?.profile.photo]])$(id).classList.toggle("ok",ok)}
+ for(const[id,ok]of[["#cName",f.fullName.value.trim().length>1],["#cId",/^\d{4}$/.test(f.aadhaarLast4.value)&&(!scanned||scanned===f.aadhaarLast4.value)],["#cMob",/^\d{10}$/.test(f.mobile.value)],["#cPhoto",!!me?.profile.photo]])$(id).classList.toggle("ok",ok)}
 $("#applyForm").oninput=checks;
 
 function route(){let id=location.hash.slice(1)||"login";const edit=id==="edit";if(edit)id="apply";
- if(!me&&!PUBLIC.includes(id))id="login";if(me&&(id==="login"||id==="register"))id="home";if(id==="admin"&&me?.user.role!=="ADMIN")id="home";
+ if(!me&&!PUBLIC.includes(id))id="login";if(me&&(id==="login"||id==="register"||id==="adminlogin"))id=me.user.role==="ADMIN"?"admin":"home";if(id==="admin"&&me?.user.role!=="ADMIN")id="home";
  if(!document.getElementById(id))id=me?"home":"login";
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
- $("#title").textContent=$("#"+id).dataset[lang];$("#editNote").hidden=!edit;$("#drawer").hidden=true;scrollTo(0,0);
+ $("#title").textContent=$("#"+id).dataset[lang];document.body.dataset.page=id;$("#menu").textContent=id==="home"||id==="admin"?"☰":"←";$("#editNote").hidden=!edit;$("#drawer").hidden=true;scrollTo(0,0);
  if(id==="apply")fillForm();paint();if(id==="admin")admin()}
 addEventListener("hashchange",route);
-$("#menu").onclick=()=>$("#drawer").hidden=false;$("#drawer").onclick=e=>{if(e.target.id==="drawer"||e.target.closest("a"))$("#drawer").hidden=true};
+$("#menu").onclick=()=>{const id=document.body.dataset.page;if(id==="home"||id==="admin")$("#drawer").hidden=false;else location.hash=me?"home":"login"};$("#drawer").onclick=e=>{if(e.target.id==="drawer"||e.target.closest("a"))$("#drawer").hidden=true};
 $("#lang").onclick=()=>{lang=lang==="mr"?"en":"mr";localStorage.setItem("lang",lang);document.documentElement.lang=lang;route()};
 document.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=b.parentElement.querySelector("input");i.type=i.type==="password"?"text":"password"});
 const data=f=>Object.fromEntries(new FormData(f));
@@ -49,6 +50,7 @@ async function savePhoto(blob){const d=new FormData();d.append("file",blob,"phot
 
 submit("#loginForm",async f=>{const r=await post("auth/login",data(f));if(!r.ok)return toast(why(r));f.reset();await refresh();go("#home")});
 $("#regPhoto").onchange=e=>$("#regPhotoName").textContent=e.target.files[0]?.name||"";
+submit("#adminForm",async f=>{const r=await post("auth/login",data(f));if(!r.ok)return toast(why(r));f.reset();await refresh();if(me?.user.role!=="ADMIN")return go("#home");go("#admin")});
 submit("#regForm",async f=>{const r=await post("register",data(f));if(!r.ok)return toast(why(r));const file=$("#regPhoto").files[0];
  if(file)try{await savePhoto(await shrink(file))}catch{toast(t("फोटो वाचता आला नाही.","Could not read the photo."))}
  f.reset();$("#regPhotoName").textContent="";await refresh();toast(t("✅ नोंदणी झाली","✅ Registered"));go("#home")});
@@ -80,13 +82,19 @@ $("#idPdf").onchange=e=>read(e.target,async(file,m)=>{
  m.textContent=msg+t(" फोटो खाली निवडा."," Choose the photo below.")});
 $("#idImg").onchange=e=>read(e.target,async(file,m)=>{const text=await ocrText(await shrink(file));m.textContent=apply(parseFarmerId(text,text))});
 
+$("#aadhaarImg").onchange=e=>read(e.target,async(file,m)=>{const got=parseAadhaar(await ocrText(await shrink(file))),f=$("#applyForm").elements;
+ if(!got.aadhaarLast4){m.textContent=t("आधार क्रमांक वाचता आला नाही. स्पष्ट फोटो घ्या.","Could not read the number. Take a clearer photo.");return}
+ scanned=got.aadhaarLast4;const clash=f.aadhaarLast4.value&&f.aadhaarLast4.value!==scanned;if(!f.aadhaarLast4.value)f.aadhaarLast4.value=scanned;if(got.dob&&!f.dob.value)f.dob.value=got.dob;checks();
+ m.textContent=clash?t("⚠️ आधारचे शेवटचे 4 अंक जुळत नाहीत.","⚠️ The last 4 Aadhaar digits do not match."):t("✅ आधार स्कॅन झाले. फोटो जतन केलेला नाही.","✅ Aadhaar scanned. The image was not saved.")});
 submit("#applyForm",async f=>{if(!me.profile.photo)return toast(t("आधी फोटो निवडा.","Choose a photo first."));
- const r=await post("me",{...me.profile,...data(f)});if(!r.ok)return toast(why(r));await refresh();$("#payMsg").textContent="";go("#pay")});
+ const r=await post("me",{...me.profile,...data(f)});if(!r.ok)return toast(why(r));await refresh();$("#payMsg").textContent="";$("#upiBox").hidden=true;go("#pay");prepare()});
 
-$("#payBtn").onclick=async()=>{const m=$("#payMsg"),b=$("#payBtn");b.disabled=true;m.textContent=t("थांबा...","Please wait...");
- const r=await post("orders",{cardType:"FARMER_ID"});b.disabled=false;
- if(!r.ok){m.textContent=why(r);return}const j=r.data;
- if(!j.providerOrderId){m.textContent=t("ऑनलाइन पेमेंट अजून सुरू नाही. पैसे घेतलेले नाहीत. अर्ज प्रलंबित म्हणून जतन झाला.","Online payment is not switched on yet. No money was taken. The application is saved as pending.");refresh();return}
+let order=null;
+async function prepare(){const r=await post("orders",{cardType:"FARMER_ID"});if(!r.ok){$("#payMsg").textContent=why(r);return null}order=r.data;
+ $("#upiBox").hidden=!order.upiQr;if(order.upiQr){$("#upiQr").innerHTML=order.upiQr;document.querySelectorAll("[data-upi]").forEach(a=>a.href=order.upiLink)}refresh();return order}
+submit("#utrForm",async f=>{const r=await post(`orders/${order.orderId}/utr`,data(f));if(!r.ok)return toast(why(r));f.reset();$("#payMsg").textContent=t("✅ UTR मिळाला. ॲडमिनने बँकेत तपासल्यावर कार्ड मिळेल.","✅ UTR received. The card is issued after the admin checks the bank.")});
+$("#payBtn").onclick=async()=>{const m=$("#payMsg"),b=$("#payBtn");b.disabled=true;m.textContent=t("थांबा...","Please wait...");const j=await prepare();b.disabled=false;if(!j)return;
+ if(!j.providerOrderId){m.textContent=j.upiQr?t("वरील QR स्कॅन करून पैसे भरा.","Pay with the QR above."):t("ऑनलाइन पेमेंट अजून सुरू नाही. पैसे घेतलेले नाहीत. अर्ज प्रलंबित म्हणून जतन झाला.","Online payment is not switched on yet. No money was taken. The application is saved as pending.");return}
  try{if(!window.Razorpay)await load("https://checkout.razorpay.com/v1/checkout.js");m.textContent="";
   new Razorpay({key:j.keyId,order_id:j.providerOrderId,name:"Farmer ID - Digital Seva",prefill:{contact:me.profile.mobile},handler:()=>{m.textContent=t("पेमेंट तपासत आहे...","Checking the payment...");wait(j.orderId,0)}}).open()}
  catch{m.textContent=t("पेमेंट पान उघडले नाही. इंटरनेट तपासा.","The payment screen did not open. Check the internet.")}};
@@ -101,12 +109,11 @@ async function check(id){const r=await api("verify?id="+encodeURIComponent(id));
 async function act(action,id,text){const r=await post("admin/action",{action,id,text});toast(r.ok?"✅":why(r));if(r.ok)admin()}
 const sure=(label,action,id)=>btn(label,()=>confirm(label+"?")&&act(action,id),true);
 async function admin(){const r=await api("admin/data");if(!r.ok)return toast(why(r));const d=r.data,s=d.stats[0];
- $("#stats").textContent=`Users ${s.users} • Paid ${s.paid} • Pending ${s.pending} • ₹${s.amountRupees}`;
- list("#aPending",d.pending,(row,x)=>row.append(el("div",`${x.name} • ${x.farmerId}`),sure("₹18 रोख मिळाले, कार्ड द्या","cash",x.id)));
+ $("#stats").replaceChildren(...[["नोंदणी / Farmers",s.farmers,"g"],["एकूण लॉगिन / Logins",s.logins,"b"],["आज लॉगिन / Today",s.loginsToday,"t"],["सध्या लॉगिन / Active",s.activeNow,"l"],["कार्ड काढले / Cards",s.cards,"p"],["डाउनलोड / Downloads",s.downloads,"b"],["प्रलंबित / Pending",s.pending,"o"],["रक्कम / Amount",`₹${s.amountRupees}`,"g"]].map(([k,v,c])=>{const x=el("div",undefined,c);x.append(el("b",String(v)),el("span",k));return x}));
+ list("#aPending",d.pending,(row,x)=>row.append(el("div",`${x.name} • ${x.farmerId}${x.utr?" • UTR "+x.utr:""}`),sure("₹18 मिळाले (तपासून), कार्ड द्या","cash",x.id)));
  list("#aCards",d.cards,(row,c)=>row.append(el("div",`${c.name} • ${c.status}`),c.status==="ACTIVE"?sure("Revoke","revoke",c.id):sure("Restore","restore",c.id)));
  list("#aTickets",d.tickets,(row,x)=>{row.append(el("div",`${x.email} • ${x.kind} • ${x.status}: ${x.message}`));if(x.status==="OPEN")row.append(btn("Reply",()=>{const v=prompt("Reply");if(v)act("reply",x.id,v)},true))});
- list("#aUsers",d.users,(row,u)=>{row.append(el("div",`${u.name} • ${u.email} • ${u.status}`));if(u.role!=="ADMIN")row.append(sure(u.status==="ACTIVE"?"Disable":"Enable",u.status==="ACTIVE"?"disable":"enable",u.id),btn("New password",()=>{const v=prompt("New password (10+)");if(v)act("setpassword",u.id,v)},true))})}
-
+ list("#aUsers",d.users,(row,u)=>{row.append(el("b",`${u.name} • ${u.email}`),el("div",`Logins ${u.logins} • Last ${u.lastLogin?new Date(u.lastLogin).toLocaleString("en-IN"):"-"} • Cards ${u.cards} • ${u.status}`));if(u.role!=="ADMIN")row.append(sure(u.status==="ACTIVE"?"Disable":"Enable",u.status==="ACTIVE"?"disable":"enable",u.id),btn("New password",()=>{const v=prompt("New password (10+)");if(v)act("setpassword",u.id,v)},true))})}
 document.documentElement.lang=lang;
 refresh().then(()=>{const id=new URLSearchParams(location.search).get("id");if(id){history.replaceState(null,"","index.html#status");route();$("#statusForm").elements.cardId.value=id;check(id)}else route()});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("service-worker.js").catch(()=>{});

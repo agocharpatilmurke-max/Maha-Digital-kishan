@@ -32,3 +32,21 @@ input[type=checkbox]{width:auto;margin-right:8px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;width:min(440px,92%);background:#10301c;color:#fff;padding:13px;border-radius:12px;text-align:center;z-index:10}#toast:empty{display:none}
 html[lang=mr] [lang=en],html[lang=en] [lang=mr]{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* design layout */
+.field{display:flex;position:relative;margin-top:4px}.field svg{position:absolute;left:13px;top:50%;width:22px;height:22px;margin-top:-11px;color:#0b3d1a}.field input{margin:0;padding-left:46px}
+.art{position:relative;border-radius:22px;overflow:hidden;box-shadow:0 14px 28px #0b5a2450}.art img{display:block;width:100%}.art b{position:absolute;left:14%;right:8%;left:11%;right:9%;top:83%;padding:5px 2px;border-radius:40px;background:#fffdf4;box-shadow:0 3px 8px #0003;text-align:center;font-size:clamp(17px,5.4vw,25px);color:#0d3b16;transform:rotate(-2deg)}
+.trust{display:flex;align-items:flex-end;justify-content:space-between;background:linear-gradient(#f4faf2,#e2f1dc);border-radius:16px;margin-top:14px;overflow:hidden;text-align:center;font-size:12px}.trust img{width:52px;mix-blend-mode:multiply}.trust div{padding:8px 0}
+.small{font-size:12px;color:#5b7a66}
+.lang{display:flex;gap:5px}.lang i{font-style:normal;opacity:.6}.me{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#fff;color:#0b5a24}.me svg{width:22px;height:22px}
+body[data-page=login] .top{position:absolute;left:0;right:0;max-width:480px;margin:auto;background:none;box-shadow:none;justify-content:flex-end;z-index:4}body[data-page=login] .top h1,body[data-page=login] #menu{display:none}body[data-page=login] main{padding-top:14px}body[data-page=login] .lang{box-shadow:0 3px 8px #0006}
+.banner{display:block;min-height:0}.banner img{position:static;display:block;width:100%;height:auto;-webkit-mask-image:none}.banner b{position:absolute;left:3%;top:14%;width:60%;padding:0;text-align:center;font-size:clamp(13px,4vw,18px);text-shadow:0 0 6px #fff,0 0 6px #fff}
+.tile svg{width:42px;height:42px;stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 3px 2px #0006)}
+.drop .pdf{display:inline-block;background:#d9261c;color:#fff;font-weight:900;font-size:15px;border-radius:6px 16px 6px 6px;padding:18px 8px 8px;margin-bottom:8px;box-shadow:0 5px 8px #0003}.drop span{display:block;font-weight:800}
+.or{display:flex;align-items:center;gap:10px}.or:before,.or:after{content:"";flex:1;border-top:1.5px solid #b8ccbb}.or em{font-style:normal;border:1.5px solid #b8ccbb;border-radius:20px;padding:2px 10px}
+.note{display:block;color:#56705d;margin:6px 0}.checks div.ok:before{content:"✔";display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1d8a32;color:#fff;margin-right:8px;font-size:13px}
+.charge{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:800;border-bottom:1.5px solid #dcebdc;padding-bottom:10px}.charge i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;font-style:normal;font-size:30px;color:#fff;background:linear-gradient(160deg,#4cbc55,#0f6b27);box-shadow:0 5px 10px #0b5a2455}.charge .price{font-size:30px}
+#upiQr svg{display:block;width:200px;height:200px;margin:14px auto}.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.apps a{text-align:center;border:1.5px solid #cfdcd1;border-radius:12px;padding:12px 2px;text-decoration:none;font-weight:900;font-size:13px;box-shadow:0 4px 8px #0002}
+.confetti{background:radial-gradient(circle,#f5a623 3px,transparent 4px) 0 0/70px 60px,radial-gradient(circle,#2f80ed 3px,transparent 4px) 30px 25px/80px 70px,radial-gradient(circle,#27ae60 3px,transparent 4px) 15px 40px/60px 55px;padding:8px}
+#drawer h2{margin:-14px -14px 10px;padding:14px;text-align:center;color:#fff;background:linear-gradient(180deg,#2f9a3c,#0b5a24);font-size:18px}.safe{text-align:center}.safe img{width:100%;mix-blend-mode:multiply}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stats div{color:#fff;border-radius:16px;padding:12px;text-align:center;box-shadow:0 6px 0 #0003,0 10px 16px #0003,inset 0 2px 0 #fff5}.stats b{display:block;font-size:28px}.stats span{font-size:12px;font-weight:700}

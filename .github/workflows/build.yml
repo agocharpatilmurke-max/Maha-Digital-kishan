@@ -113,7 +113,7 @@ jobs:
           npm install -g netlify-cli
           pip install playwright==1.49.1
           python -m playwright install --with-deps chromium
-          export MDK_FILE_KEY=$(openssl rand -base64 32) MDK_ADMIN_EMAIL=admin@example.com MDK_ADMIN_PASSWORD=admin-password-1
+          export MDK_FILE_KEY=$(openssl rand -base64 32) MDK_ADMIN_EMAIL=admin@example.com MDK_ADMIN_PASSWORD=admin-password-1 MDK_UPI_ID=test@upi
           netlify dev --offline --port 8888 > netlify.log 2>&1 &
           for i in $(seq 90); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8888/api/verify?id=x')" = 404 ] && break; sleep 2
