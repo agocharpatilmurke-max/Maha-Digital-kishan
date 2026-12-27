@@ -106,5 +106,5 @@ jobs:
         with:
           push: never
           runCmd: |
-            sh scripts/start-test.sh
+            sh scripts/start-test.sh || { sudo tail -n 40 /tmp/dockerd.log; exit 1; }
             curl -sf http://localhost:8080/ | grep -q 'MAHA DIGITAL KISAN'
