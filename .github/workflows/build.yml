@@ -96,3 +96,15 @@ jobs:
         run: |
           sh scripts/start-test.sh
           curl -sf http://localhost:8080/ | grep -q 'MAHA DIGITAL KISAN'
+  codespace-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the same container Codespaces builds
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            sh scripts/start-test.sh
+            curl -sf http://localhost:8080/ | grep -q 'MAHA DIGITAL KISAN'
