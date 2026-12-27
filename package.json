@@ -1,0 +1,8 @@
+{
+  "name": "maha-digital-kisan",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/app.test.mjs" },
+  "dependencies": { "@netlify/blobs": "^10.0.0", "qrcode": "^1.5.4" }
+}

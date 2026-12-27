@@ -1,0 +1,7 @@
+[build]
+  publish = "backend/src/main/webapp"
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

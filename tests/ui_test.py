@@ -1,7 +1,8 @@
 """Real browser against the real app and database (run by GitHub Actions)."""
+import os
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "http://localhost:8080/"
+BASE = os.environ.get("BASE", "http://localhost:8080/")
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
