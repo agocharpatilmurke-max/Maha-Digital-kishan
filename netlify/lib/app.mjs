@@ -10,8 +10,8 @@ export const blobStore = (s) => ({
   remove: (key) => s.delete(key),
 });
 
-const TYPES = { FARMER_ID: "शेतकरी सेवा कार्ड", MAHA_ID: "महा सेवा कार्ड", BACHAT_GAT: "बचत गट सेवा कार्ड" };
-const FIELDS = ["fullName", "guardianName", "dob", "mobile", "address", "village", "taluka", "district", "state", "pincode", "farmerReference", "landInfo"];
+const TYPES = { FARMER_ID: "Farmer ID Card", MAHA_ID: "महा सेवा कार्ड", BACHAT_GAT: "बचत गट सेवा कार्ड" };
+const FIELDS = ["fullName", "guardianName", "dob", "mobile", "address", "village", "taluka", "district", "state", "pincode", "farmerReference", "landInfo", "aadhaarLast4"];
 const MAX_FILE = 4 * 1024 * 1024;
 const sha = (v) => createHash("sha256").update(v).digest("hex");
 const now = () => new Date().toISOString();
@@ -99,28 +99,34 @@ export function createApp({ store, env, qr, fetcher = fetch }) {
   const publicOrder = (o) => ({ orderId: o.orderId, type: o.type, status: o.status, amount: "1800", created: o.created, paidAt: o.paidAt ?? "",
     cardId: o.card?.id ?? "", cardNo: o.card?.no ?? "", issued: o.card?.issued ?? "", revoked: o.card?.revoked ? "yes" : "",
     holder: o.card?.holder ?? "", farmerReference: o.card?.farmerReference ?? "", village: o.card?.village ?? "", taluka: o.card?.taluka ?? "", district: o.card?.district ?? "" });
-  const snapshot = (u) => ({ holder: u.profile.fullName, guardian: u.profile.guardianName, village: u.profile.village, taluka: u.profile.taluka, district: u.profile.district, photo: u.profile.photo, dob: u.profile.dob, farmerReference: u.profile.farmerReference, landInfo: u.profile.landInfo });
+  const snapshot = (u) => ({ holder: u.profile.fullName, guardian: u.profile.guardianName, village: u.profile.village, taluka: u.profile.taluka, district: u.profile.district, photo: u.profile.photo, dob: u.profile.dob, mobile: u.profile.mobile, aadhaarLast4: u.profile.aadhaarLast4, farmerReference: u.profile.farmerReference, landInfo: u.profile.landInfo });
 
   async function cardPage(u, o, url) {
     const c = o.card;
     let photo = "";
     if (c.photo) { const d = u.documents.find((x) => x.id === c.photo); if (d) photo = `data:${d.type};base64,${open(await store.getBytes("f/" + u.id + "/" + d.id)).toString("base64")}`; }
     const code = await qr(`${env.MDK_BASE_URL || url.origin}/index.html?id=${c.id}`);
-    const logo = `${url.origin}/assets/logos/${o.type === "MAHA_ID" ? "maha" : "farmer"}.svg`;
+    const img = (n) => `${url.origin}/img/${n}.jpg`;
     const dob = c.dob ? c.dob.split("-").reverse().join("-") : "";
-    const rows = (list) => list.filter(([, v]) => v).map(([k, v]) => `<p><span>${k}</span><b>${esc(v)}</b></p>`).join("");
-    return `<!doctype html><html lang="mr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>सेवा कार्ड ${esc(c.no)}</title>
-<style>body{font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eef5ec;margin:0;padding:12px;color:#10301f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.c{width:86mm;height:54mm;box-sizing:border-box;margin:10px auto;border-radius:3.5mm;overflow:hidden;position:relative;background:linear-gradient(145deg,#fff 45%,#e6f4de);box-shadow:0 8px 22px #0d4a2b40;border:.5mm solid #d99a0b;font-size:7pt;line-height:1.3}
-header{display:flex;align-items:center;gap:2mm;height:11mm;padding:0 3mm;color:#fff;background:linear-gradient(120deg,#052e1b,#167a40);border-bottom:.9mm solid #f5b301}header img{width:9mm;height:9mm}header b{font-size:9.5pt;display:block}header small{color:#ffd66b;font-size:6.5pt}
-.r{display:flex;gap:3mm;padding:2mm 3mm 0}.ph{width:19mm;height:25mm;object-fit:cover;border:.5mm solid #d99a0b;border-radius:2mm;background:#dfe9da;flex:none}
-p{margin:0 0 .7mm;display:flex;gap:1.5mm}p span{color:#4d6b57;flex:none;min-width:12mm}
-.id{position:absolute;left:0;right:0;bottom:4.2mm;background:#0d4a2b;color:#fff;display:flex;justify-content:space-between;padding:.8mm 3mm;font-weight:700;letter-spacing:.3px}.id span{color:#ffd66b}
-.n{position:absolute;bottom:.8mm;left:3mm;right:3mm;font-size:6pt;text-align:center;color:#a3261b}svg{width:25mm;height:25mm;flex:none}.w{position:absolute;right:-7mm;bottom:2mm;width:34mm;opacity:.08}
-nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#0d4a2b;color:#fff;text-decoration:none;margin:4px;display:inline-block}@media print{body{background:#fff;padding:0}nav{display:none}.c{box-shadow:none;break-inside:avoid}}</style>
-<nav><button onclick="print()">प्रिंट / PDF जतन करा</button><a href="/index.html#cards">परत</a></nav>
-<div class="c"><header><img alt="" src="${logo}"><div><b>${TYPES[o.type]}</b><small>MAHA DIGITAL KISAN • खाजगी सेवा</small></div></header><div class="r">${photo ? `<img class="ph" alt="फोटो" src="${photo}">` : '<div class="ph"></div>'}<div>${rows([["नाव", c.holder], ["जन्म", dob], ["वडील/पती", c.guardian], ["गाव", c.village], ["तालुका", c.taluka], ["जिल्हा", c.district]])}</div></div><div class="id"><span>कार्ड क्र.</span>${esc(c.no)}</div><div class="n">खाजगी सेवा कार्ड. शासकीय ओळखपत्र नाही.</div></div>
-<div class="c"><header><img alt="" src="${logo}"><div><b>कार्ड तपशील</b><small>दिनांक: ${esc(c.issued.slice(0, 10))}</small></div></header><img class="w" alt="" src="${logo}"><div class="r">${code}<div>${rows([["Farmer ID संदर्भ", c.farmerReference], ["जमीन", c.landInfo]])}<p>तपासणीसाठी QR स्कॅन करा.</p></div></div><div class="n">हा शासकीय दस्तऐवज नाही. Not a government document.</div></div></html>`;
+    const rows = (list) => list.map(([k, v]) => `<p><span>${k}</span><i>:</i><b>${esc(v || "-")}</b></p>`).join("");
+    return `<!doctype html><html lang="mr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Farmer ID Card ${esc(c.no)}</title>
+<style>*{box-sizing:border-box}body{font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eaf6e6;margin:0;padding:12px;color:#0c2a17;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.c{width:86mm;height:54mm;margin:12px auto;border-radius:3.5mm;overflow:hidden;position:relative;background:linear-gradient(160deg,#fff 40%,#d8efff 75%,#eef8e4);border:.7mm solid #fff;box-shadow:0 0 0 .5mm #2c8a3c,0 10px 24px #0d4a2b55;font-size:6.8pt;line-height:1.25}
+header{height:11.5mm;text-align:center;color:#fff;background:linear-gradient(180deg,#2f9a3c,#0b5a24);border-radius:0 0 50% 50%/0 0 3.5mm 3.5mm;border-bottom:.7mm solid #b6dc52;text-shadow:0 .3mm .6mm #0008;padding-top:.8mm}
+header b{display:block;font-size:12pt;line-height:1.15}header small{font-size:6.5pt}.badge{position:absolute;top:1.2mm;right:2mm;width:9mm;height:9mm;border-radius:50%;border:.4mm solid #fff;object-fit:cover}
+.photo{position:absolute;left:3mm;top:14.5mm;width:19mm;height:24mm;object-fit:cover;border:.6mm solid #1d6fd1;border-radius:2mm;background:#cfe4fb}
+.f{position:absolute;left:24.5mm;top:15mm;right:2mm;z-index:1}p{margin:0 0 .9mm;display:flex;gap:1mm}p span{width:15.5mm;flex:none;font-weight:700}p i{font-style:normal}p b{font-weight:700}
+.tag{position:absolute;left:0;bottom:6mm;width:30mm;background:linear-gradient(180deg,#2f9a3c,#0b5a24);color:#fff;text-align:center;border-radius:0 6mm 0 0;padding:.8mm 0;line-height:1.1}.tag b{font-size:9pt;display:block}.tag small{font-size:4.8pt}
+.tractor{position:absolute;right:1mm;bottom:5.6mm;width:23mm;mix-blend-mode:multiply;border-radius:3mm;-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent)}.map{position:absolute;right:1mm;top:20mm;width:20mm;opacity:.35;mix-blend-mode:multiply}
+footer{position:absolute;left:0;right:0;bottom:0;height:6mm;background:linear-gradient(90deg,#0b5a24,#2f9a3c);border-top:.6mm solid #f2c72b;color:#fff;text-align:center;font-weight:700;font-size:7.5pt;line-height:5.2mm}
+.qr{position:absolute;left:3mm;top:14mm;width:27mm;text-align:center;font-size:6pt;font-weight:700}.qr svg{width:27mm;height:27mm;background:#fff;border:.6mm solid #9bd13f;border-radius:1.5mm}
+.a{position:absolute;left:34mm;top:14.5mm;right:2mm;border-left:.3mm solid #2c8a3c;padding-left:3mm}.a p span{width:12mm}
+.note{position:absolute;left:34mm;right:2mm;bottom:7mm;color:#9d1c14;font-size:5.6pt;text-align:center}
+nav{text-align:center}button,a{font:inherit;font-weight:700;padding:11px 18px;border-radius:10px;border:0;background:linear-gradient(180deg,#2f9a3c,#0b5a24);color:#fff;text-decoration:none;margin:4px;display:inline-block}
+@media print{body{background:#fff;padding:0}nav{display:none}.c{box-shadow:0 0 0 .3mm #2c8a3c;break-inside:avoid}}</style>
+<nav><button onclick="print()">Download / Print (PDF)</button><a href="/index.html#home">Home</a></nav>
+<div class="c"><header><b>Farmer ID Card</b><small>Digital Seva for Farmers</small></header><img class="badge" alt="" src="${img("leaf")}">${photo ? `<img class="photo" alt="फोटो" src="${photo}">` : '<div class="photo"></div>'}<img class="map" alt="" src="${img("map")}"><img class="tractor" alt="" src="${img("tractor")}"><div class="f">${rows([["Name", c.holder], ["Farmer ID", c.farmerReference], ["Aadhaar No", c.aadhaarLast4 ? "**** **** " + c.aadhaarLast4 : ""], ["Date of Birth", dob], ["Mobile", c.mobile]])}</div><div class="tag"><b>Farmer ID</b><small>Digital Seva for Farmers</small></div><footer>माझा शेतकरी, माझा अभिमान !</footer></div>
+<div class="c"><header><b style="padding-top:1.6mm">Farmer ID Card - Back</b></header><div class="qr">${code}<div>Scan for Details</div><div style="font-weight:400">${esc(c.no)}</div></div><div class="a"><p><b>Address :</b></p>${rows([["Village", c.village], ["Taluka", c.taluka], ["District", c.district], ["Area", c.landInfo]])}</div><div class="note">खाजगी प्रत. शासकीय ओळखपत्र नाही.<br>Private copy, not a government ID.</div><footer>Smart Farmer... Prosperous Maharashtra...</footer></div></html>`;
   }
 
   async function createOrder(u, type) {
@@ -128,7 +134,8 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
     const order = await mutate(userKey(u.id), (x) => {
       const p = x.profile;
       if (!p.fullName || !p.village || !p.taluka || !p.district) throw new Fail(422, "Complete your profile first");
-      if (x.orders.some((o) => o.type === type && o.status === "SUCCESS")) throw new Fail(409, "You already have this card");
+      const live = x.orders.find((o) => o.type === type && o.status === "SUCCESS" && !o.card.revoked);
+      if (live && Object.entries(snapshot(x)).every(([k, v]) => (live.card[k] ?? "") === v)) throw new Fail(409, "You already have this card");
       let o = x.orders.find((o) => o.type === type && o.status === "PENDING");
       if (!o) { o = { orderId: randomUUID(), type, status: "PENDING", providerOrderId: "", created: now() }; x.orders.unshift(o); log(x, "ORDER_CREATED"); }
       return { ...o };
@@ -145,6 +152,20 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
     return json({ orderId: order.orderId, providerOrderId: order.providerOrderId, keyId: key ?? "", amount: "18.00", currency: "INR", status: "PENDING" }, 201);
   }
 
+  async function issue(ref, payment) {
+    const n = await mutate("counter", (c) => ++c.n, { n: 0 });
+    const cardId = randomUUID();
+    const issued = await mutate(userKey(ref.uid), (u) => {
+      const o = u.orders.find((o) => o.orderId === ref.orderId);
+      if (o?.status !== "PENDING") return false;
+      for (const old of u.orders) if (old.type === o.type && old.card && !old.card.revoked) old.card.revoked = true; // replaced by the new card
+      Object.assign(o, { status: "SUCCESS", paidAt: now(), paymentId: payment, card: { id: cardId, no: "MDK-" + String(n).padStart(6, "0"), issued: now(), revoked: false, ...snapshot(u) } });
+      notify(u, "पेमेंट मिळाले. तुमचे कार्ड तयार आहे."); return true;
+    });
+    if (issued) await store.write("c/" + cardId, ref);
+    return issued;
+  }
+
   async function webhook(req) {
     const body = Buffer.from(await req.arrayBuffer()), secret = env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret || !same(createHmac("sha256", secret).update(body).digest("hex"), req.headers.get("x-razorpay-signature") ?? "")) throw new Fail(403, "Bad signature");
@@ -153,18 +174,11 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
     const amount = event === "refund.processed" ? data.payload?.refund?.entity?.amount : pay.amount;
     const ref = await get("rz/" + pay.order_id);
     if (ref && amount === 1800 && pay.currency === "INR" && event !== "payment.failed") {
-      const n = await mutate("counter", (c) => ++c.n, { n: 0 });
-      const cardId = randomUUID();
-      const issued = await mutate(userKey(ref.uid), (u) => {
+      if (event === "payment.captured") await issue(ref, pay.id);
+      else await mutate(userKey(ref.uid), (u) => {
         const o = u.orders.find((o) => o.orderId === ref.orderId);
-        if (event === "payment.captured" && o?.status === "PENDING") {
-          Object.assign(o, { status: "SUCCESS", paidAt: now(), paymentId: pay.id, card: { id: cardId, no: "MDK-" + String(n).padStart(6, "0"), issued: now(), revoked: false, ...snapshot(u) } });
-          notify(u, "पेमेंट मिळाले. तुमचे सेवा कार्ड तयार आहे."); return true;
-        }
-        if (event === "refund.processed" && o?.status === "SUCCESS" && o.paymentId === pay.id) { o.status = "REFUNDED"; notify(u, "तुमचे ₹18 परत केले आहेत. कार्ड आता वैध नाही."); }
-        return false;
+        if (o?.status === "SUCCESS" && o.paymentId === pay.id) { o.status = "REFUNDED"; notify(u, "तुमचे ₹18 परत केले आहेत. कार्ड आता वैध नाही."); }
       });
-      if (issued) await store.write("c/" + cardId, ref);
     }
     await store.write("p/" + sha(body), { event, orderRef: pay.order_id, paymentRef: pay.id ?? "", rupees: (amount ?? 0) / 100, created: now() }, { onlyIfNew: true });
     return json({ ok: true });
@@ -186,6 +200,7 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
       return json({
         stats: [{ users: users.length, farmers: users.length, orders: orders.length, paid, pending: orders.filter((o) => o.status === "PENDING").length, failedPayments: payments.filter((p) => p.event === "payment.failed").length,
           amountRupees: paid * 18, downloads: users.reduce((a, u) => a + (u.downloads ?? 0), 0), scans: users.reduce((a, u) => a + u.documents.length, 0) }],
+        pending: users.flatMap((u) => u.orders.filter((o) => o.status === "PENDING").map((o) => ({ id: u.id + ":" + o.orderId, name: u.profile.fullName, farmerId: u.email, created: o.created }))).slice(0, 50),
         users: users.slice(0, 50).map((u) => ({ id: u.id, email: u.email, name: u.profile.fullName, role: u.role, status: u.disabled ? "DISABLED" : "ACTIVE" })),
         cards: orders.filter((o) => o.card).slice(0, 50).map((o) => ({ id: o.card.id, name: o.card.holder, type: o.type, status: o.card.revoked ? "REVOKED" : "ACTIVE" })),
         payments: payments.slice(0, 50),
@@ -194,7 +209,13 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
       });
     }
     const { action, id = "", text = "" } = body;
-    if (["revoke", "restore", "reissue"].includes(action)) {
+    if (action === "cash") { // money taken in person: admin issues the card, and it is logged
+      const [uid, orderId] = String(id).split(":");
+      if (!(await issue({ uid, orderId }, "cash"))) throw new Fail(400, "Nothing changed");
+    } else if (action === "setpassword") {
+      if (String(text).length < 10) throw new Fail(400, "Password needs 10 characters");
+      await mutate(userKey(String(id)), (u) => { if (u.role === "ADMIN") throw new Fail(400, "Nothing changed"); u.password = hashPassword(String(text)); u.version++; u.fails = { n: 0, until: 0 }; log(u, "PASSWORD_SET_BY_ADMIN"); });
+    } else if (["revoke", "restore", "reissue"].includes(action)) {
       const ref = await get("c/" + id);
       if (!ref) throw new Fail(400, "Nothing changed");
       await mutate(userKey(ref.uid), (u) => {
@@ -243,14 +264,15 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
     if (method === "POST" && req.headers.get("x-requested-with") !== "mdk") throw new Fail(403, "Forbidden");
     if (path === "documents") return documents(req, url, await current(req));
     const body = method === "POST" ? await req.json().catch(() => ({})) : {};
-    const email = String(body.email ?? "").trim().toLowerCase(), password = String(body.password ?? "");
+    const email = String(body.farmerId ?? body.email ?? "").trim().toLowerCase(), password = String(body.password ?? "");
 
     if (path === "register" && method === "POST") {
       const name = String(body.fullName ?? "").trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 150 || password.length < 10 || password.length > 100 || name.length < 2) throw new Fail(400, "Check the details");
+      if (!(body.farmerId !== undefined ? /^\d{11}$/.test(email) && /^\d{10}$/.test(body.mobile ?? "") && /^(\d{4})?$/.test(body.aadhaarLast4 ?? "") : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) || email.length > 150 || password.length < 10 || password.length > 100 || name.length < 2) throw new Fail(400, "Check the details");
       if (email === env.MDK_ADMIN_EMAIL?.toLowerCase()) throw new Fail(409, "Email already registered");
       const u = newUser(email, password, name.slice(0, 160));
-      for (const f of ["guardianName", "mobile", "village", "taluka", "district"]) u.profile[f] = String(body[f] ?? "").trim().slice(0, 120);
+      if (body.farmerId !== undefined) u.profile.farmerReference = email;
+      for (const f of ["guardianName", "mobile", "village", "taluka", "district", "aadhaarLast4"]) u.profile[f] = String(body[f] ?? "").trim().slice(0, 120);
       log(u, "REGISTERED");
       if (!(await store.write(userKey(u.id), u, { onlyIfNew: true }))) throw new Fail(409, "Email already registered");
       return json({ ok: true, message: "Registration successful" }, 201, await startSession(u, url));
@@ -267,6 +289,13 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
       await mutate(userKey(u.id), (x) => { if (ok) { x.fails = { n: 0, until: 0 }; log(x, "LOGIN"); } else if (++x.fails.n >= 8) x.fails = { n: 0, until: Date.now() + 600000 }; });
       if (!ok) throw new Fail(401, "Wrong email or password");
       return json({ ok: true }, 200, await startSession(u, url));
+    }
+    if (path === "forgot" && method === "POST") { // farmer has no email: leave a request for the admin
+      const u = email && (await get(userKey(idFor(email))));
+      if (u && u.role !== "ADMIN" && u.profile.mobile === String(body.mobile ?? "")) await mutate(userKey(u.id), (x) => {
+        if (!x.tickets.some((t) => t.status === "OPEN" && t.kind === "PASSWORD")) x.tickets.unshift({ id: randomUUID(), kind: "PASSWORD", message: "Forgot password. Call " + x.profile.mobile, reply: "", status: "OPEN", created: now() });
+      });
+      return json({ ok: true });
     }
     if (path === "auth/logout" && method === "POST") {
       if (token(req)) await store.remove("s/" + sha(token(req)));
@@ -302,7 +331,7 @@ nav{text-align:center}button,a{font:inherit;padding:10px 16px;border-radius:8px;
     });
     if (path === "me" && method === "POST") {
       const p = Object.fromEntries(FIELDS.map((f) => [f, String(body[f] ?? "").trim().slice(0, 300)]));
-      if (p.fullName.length < 2 || !/^(\d{10})?$/.test(p.mobile) || !/^(\d{6})?$/.test(p.pincode) || !/^(\d{4}-\d{2}-\d{2})?$/.test(p.dob)) throw new Fail(400, "Check the details");
+      if (!/^(\d{4})?$/.test(p.aadhaarLast4) || p.fullName.length < 2 || !/^(\d{10})?$/.test(p.mobile) || !/^(\d{6})?$/.test(p.pincode) || !/^(\d{4}-\d{2}-\d{2})?$/.test(p.dob)) throw new Fail(400, "Check the details");
       await mutate(userKey(u.id), (x) => { Object.assign(x.profile, p); log(x, "PROFILE_UPDATED"); });
       return json({ ok: true });
     }
