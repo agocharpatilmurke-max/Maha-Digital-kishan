@@ -70,6 +70,7 @@ export function createApp({ store, env, qr, fetcher = fetch }) {
   }
 
   async function startSession(u, url) {
+    await mutate(userKey(u.id), (x) => { x.logins = (x.logins ?? 0) + 1; x.lastLogin = now(); });
     const token = randomBytes(32).toString("hex");
     await store.write("s/" + sha(token), { uid: u.id, version: u.version, expires: Date.now() + 7 * 864e5 });
     return { "Set-Cookie": `mdk=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === "https:" ? "; Secure" : ""}` };
@@ -108,25 +109,17 @@ export function createApp({ store, env, qr, fetcher = fetch }) {
     const code = await qr(`${env.MDK_BASE_URL || url.origin}/index.html?id=${c.id}`);
     const img = (n) => `${url.origin}/img/${n}.jpg`;
     const dob = c.dob ? c.dob.split("-").reverse().join("-") : "";
-    const rows = (list) => list.map(([k, v]) => `<p><span>${k}</span><i>:</i><b>${esc(v || "-")}</b></p>`).join("");
+    // text is placed on the owner's card artwork; long values are squeezed to fit
+    const tx = (x, y, v, max, size = 47, extra = "") => { const s = String(v || "-"); return `<text x="${x}" y="${y}" font-size="${size}" ${s.length * size * 0.56 > max ? `textLength="${max}" lengthAdjust="spacingAndGlyphs"` : ""} ${extra}>${esc(s)}</text>`; };
+    const front = `<svg class="c" viewBox="0 0 1566 900" preserveAspectRatio="none"><image href="${img("card-front")}" width="1566" height="900"/><clipPath id="p"><rect x="52" y="196" width="384" height="430" rx="26"/></clipPath>${photo ? `<image href="${photo}" x="52" y="196" width="384" height="430" preserveAspectRatio="xMidYMid slice" clip-path="url(#p)"/>` : ""}${tx(760, 266, c.holder, 520)}${tx(770, 344, c.farmerReference, 450)}${tx(770, 420, c.aadhaarLast4 ? "**** **** " + c.aadhaarLast4 : "", 450)}${tx(771, 497, dob, 440)}${tx(771, 572, c.mobile, 440)}<text x="783" y="880" font-size="22" text-anchor="middle" fill="#fff">खाजगी प्रत • शासकीय ओळखपत्र नाही</text></svg>`;
+    const qrSvg = code.replace("<svg", '<svg x="108" y="162" width="404" height="400"');
+    const back = `<svg class="c" viewBox="0 0 1408 876" preserveAspectRatio="none"><image href="${img("card-back")}" width="1408" height="876"/>${qrSvg}${tx(318, 678, c.no, 340, 34, 'text-anchor="middle"')}${tx(968, 265, c.village, 250, 42)}${tx(968, 325, c.taluka, 250, 42)}${tx(972, 386, c.district, 250, 42)}${tx(938, 455, c.landInfo, 270, 36)}${tx(788, 580, "Private Copy", 340, 38)}${tx(788, 628, "Not a Government ID", 340, 34, 'style="fill:#9d1c14"')}</svg>`;
     return `<!doctype html><html lang="mr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Farmer ID Card ${esc(c.no)}</title>
-<style>*{box-sizing:border-box}body{font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#eaf6e6;margin:0;padding:12px;color:#0c2a17;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.c{width:86mm;height:54mm;margin:12px auto;border-radius:3.5mm;overflow:hidden;position:relative;background:linear-gradient(160deg,#fff 40%,#d8efff 75%,#eef8e4);border:.7mm solid #fff;box-shadow:0 0 0 .5mm #2c8a3c,0 10px 24px #0d4a2b55;font-size:6.8pt;line-height:1.25}
-header{height:11.5mm;text-align:center;color:#fff;background:linear-gradient(180deg,#2f9a3c,#0b5a24);border-radius:0 0 50% 50%/0 0 3.5mm 3.5mm;border-bottom:.7mm solid #b6dc52;text-shadow:0 .3mm .6mm #0008;padding-top:.8mm}
-header b{display:block;font-size:12pt;line-height:1.15}header small{font-size:6.5pt}.badge{position:absolute;top:1.2mm;right:2mm;width:9mm;height:9mm;border-radius:50%;border:.4mm solid #fff;object-fit:cover}
-.photo{position:absolute;left:3mm;top:14.5mm;width:19mm;height:24mm;object-fit:cover;border:.6mm solid #1d6fd1;border-radius:2mm;background:#cfe4fb}
-.f{position:absolute;left:24.5mm;top:15mm;right:2mm;z-index:1}p{margin:0 0 .9mm;display:flex;gap:1mm}p span{width:15.5mm;flex:none;font-weight:700}p i{font-style:normal}p b{font-weight:700}
-.tag{position:absolute;left:0;bottom:6mm;width:30mm;background:linear-gradient(180deg,#2f9a3c,#0b5a24);color:#fff;text-align:center;border-radius:0 6mm 0 0;padding:.8mm 0;line-height:1.1}.tag b{font-size:9pt;display:block}.tag small{font-size:4.8pt}
-.tractor{position:absolute;right:1mm;bottom:5.6mm;width:23mm;mix-blend-mode:multiply;border-radius:3mm;-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent)}.map{position:absolute;right:1mm;top:20mm;width:20mm;opacity:.35;mix-blend-mode:multiply}
-footer{position:absolute;left:0;right:0;bottom:0;height:6mm;background:linear-gradient(90deg,#0b5a24,#2f9a3c);border-top:.6mm solid #f2c72b;color:#fff;text-align:center;font-weight:700;font-size:7.5pt;line-height:5.2mm}
-.qr{position:absolute;left:3mm;top:14mm;width:27mm;text-align:center;font-size:6pt;font-weight:700}.qr svg{width:27mm;height:27mm;background:#fff;border:.6mm solid #9bd13f;border-radius:1.5mm}
-.a{position:absolute;left:34mm;top:14.5mm;right:2mm;border-left:.3mm solid #2c8a3c;padding-left:3mm}.a p span{width:12mm}
-.note{position:absolute;left:34mm;right:2mm;bottom:7mm;color:#9d1c14;font-size:5.6pt;text-align:center}
-nav{text-align:center}button,a{font:inherit;font-weight:700;padding:11px 18px;border-radius:10px;border:0;background:linear-gradient(180deg,#2f9a3c,#0b5a24);color:#fff;text-decoration:none;margin:4px;display:inline-block}
-@media print{body{background:#fff;padding:0}nav{display:none}.c{box-shadow:0 0 0 .3mm #2c8a3c;break-inside:avoid}}</style>
-<nav><button onclick="print()">Download / Print (PDF)</button><a href="/index.html#home">Home</a></nav>
-<div class="c"><header><b>Farmer ID Card</b><small>Digital Seva for Farmers</small></header><img class="badge" alt="" src="${img("leaf")}">${photo ? `<img class="photo" alt="फोटो" src="${photo}">` : '<div class="photo"></div>'}<img class="map" alt="" src="${img("map")}"><img class="tractor" alt="" src="${img("tractor")}"><div class="f">${rows([["Name", c.holder], ["Farmer ID", c.farmerReference], ["Aadhaar No", c.aadhaarLast4 ? "**** **** " + c.aadhaarLast4 : ""], ["Date of Birth", dob], ["Mobile", c.mobile]])}</div><div class="tag"><b>Farmer ID</b><small>Digital Seva for Farmers</small></div><footer>माझा शेतकरी, माझा अभिमान !</footer></div>
-<div class="c"><header><b style="padding-top:1.6mm">Farmer ID Card - Back</b></header><div class="qr">${code}<div>Scan for Details</div><div style="font-weight:400">${esc(c.no)}</div></div><div class="a"><p><b>Address :</b></p>${rows([["Village", c.village], ["Taluka", c.taluka], ["District", c.district], ["Area", c.landInfo]])}</div><div class="note">खाजगी प्रत. शासकीय ओळखपत्र नाही.<br>Private copy, not a government ID.</div><footer>Smart Farmer... Prosperous Maharashtra...</footer></div></html>`;
+<style>body{font-family:Roboto,system-ui,"Noto Sans Devanagari",sans-serif;background:linear-gradient(180deg,#cfeaff,#e9f6df);margin:0;padding:12px;min-height:100vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.c{display:block;width:100%;max-width:520px;aspect-ratio:86/54;margin:16px auto;border-radius:18px;filter:drop-shadow(0 12px 18px #0b3d1a66)}.c text{font-weight:700;fill:#0d0d0d}
+nav{text-align:center}button,a{font:inherit;font-weight:700;padding:12px 20px;border-radius:12px;border:0;background:linear-gradient(180deg,#2f9a3c,#0b5a24);color:#fff;text-decoration:none;margin:4px;display:inline-block;box-shadow:0 4px 0 #073d19}
+@media print{body{background:#fff;padding:0;min-height:0}nav{display:none}.c{width:86mm;height:54mm;margin:4mm auto;filter:none;border-radius:0;break-inside:avoid}}</style>
+<nav><button onclick="print()">⬇ Download / Print (PDF)</button><a href="/index.html#home">Home</a></nav>${front}${back}</html>`;
   }
 
   async function createOrder(u, type) {
@@ -149,7 +142,12 @@ nav{text-align:center}button,a{font:inherit;font-weight:700;padding:11px 18px;bo
       await store.write("rz/" + order.providerOrderId, { uid: u.id, orderId: order.orderId });
       await mutate(userKey(u.id), (x) => { x.orders.find((o) => o.orderId === order.orderId).providerOrderId = order.providerOrderId; });
     }
-    return json({ orderId: order.orderId, providerOrderId: order.providerOrderId, keyId: key ?? "", amount: "18.00", currency: "INR", status: "PENDING" }, 201);
+    let upi = {};
+    if (env.MDK_UPI_ID) {
+      const link = `upi://pay?pa=${encodeURIComponent(env.MDK_UPI_ID)}&pn=${encodeURIComponent("Farmer ID Seva")}&am=18.00&cu=INR&tn=${order.orderId.slice(0, 8)}`;
+      upi = { upiLink: link, upiQr: await qr(link) };
+    }
+    return json({ ...upi, orderId: order.orderId, providerOrderId: order.providerOrderId, keyId: key ?? "", amount: "18.00", currency: "INR", status: "PENDING" }, 201);
   }
 
   async function issue(ref, payment) {
@@ -197,11 +195,17 @@ nav{text-align:center}button,a{font:inherit;font-weight:700;padding:11px 18px;bo
     if (path === "admin/data") {
       const payments = (await Promise.all((await store.keys("p/")).map(get))).filter(Boolean).sort((a, b) => b.created.localeCompare(a.created));
       const paid = orders.filter((o) => o.status === "SUCCESS").length;
+      const farmers = users.filter((u) => u.role !== "ADMIN");
+      const sessions = (await Promise.all((await store.keys("s/")).map(get))).filter((s) => s && s.expires > Date.now());
+      const today = (v) => v && new Date(Date.parse(v) + 19800000).toISOString().slice(0, 10) === new Date(Date.now() + 19800000).toISOString().slice(0, 10); // IST
       return json({
-        stats: [{ users: users.length, farmers: users.length, orders: orders.length, paid, pending: orders.filter((o) => o.status === "PENDING").length, failedPayments: payments.filter((p) => p.event === "payment.failed").length,
+        stats: [{ users: users.length, farmers: farmers.length,
+          logins: farmers.reduce((a, u) => a + (u.logins ?? 0), 0), loginsToday: farmers.filter((u) => today(u.lastLogin)).length,
+          activeNow: farmers.filter((u) => sessions.some((s) => s.uid === u.id && s.version === u.version)).length,
+          cards: orders.filter((o) => o.card).length, orders: orders.length, paid, pending: orders.filter((o) => o.status === "PENDING").length, failedPayments: payments.filter((p) => p.event === "payment.failed").length,
           amountRupees: paid * 18, downloads: users.reduce((a, u) => a + (u.downloads ?? 0), 0), scans: users.reduce((a, u) => a + u.documents.length, 0) }],
-        pending: users.flatMap((u) => u.orders.filter((o) => o.status === "PENDING").map((o) => ({ id: u.id + ":" + o.orderId, name: u.profile.fullName, farmerId: u.email, created: o.created }))).slice(0, 50),
-        users: users.slice(0, 50).map((u) => ({ id: u.id, email: u.email, name: u.profile.fullName, role: u.role, status: u.disabled ? "DISABLED" : "ACTIVE" })),
+        pending: users.flatMap((u) => u.orders.filter((o) => o.status === "PENDING").map((o) => ({ id: u.id + ":" + o.orderId, name: u.profile.fullName, farmerId: u.email, utr: o.utr ?? "", created: o.created }))).slice(0, 50),
+        users: users.slice(0, 200).map((u) => ({ logins: u.logins ?? 0, lastLogin: u.lastLogin ?? "", cards: u.orders.filter((o) => o.card).length, id: u.id, email: u.email, name: u.profile.fullName, role: u.role, status: u.disabled ? "DISABLED" : "ACTIVE" })),
         cards: orders.filter((o) => o.card).slice(0, 50).map((o) => ({ id: o.card.id, name: o.card.holder, type: o.type, status: o.card.revoked ? "REVOKED" : "ACTIVE" })),
         payments: payments.slice(0, 50),
         tickets: users.flatMap((u) => u.tickets.map((t) => ({ id: u.id + ":" + t.id, email: u.email, kind: t.kind, message: t.message, reply: t.reply, status: t.status }))).slice(0, 50),
@@ -348,6 +352,13 @@ nav{text-align:center}button,a{font:inherit;font-weight:700;padding:11px 18px;bo
     }
     if (path === "orders" && method === "POST") return createOrder(u, body.cardType);
     if (path === "orders" && method === "GET") return json({ orders: u.orders.map(publicOrder) });
+    const paidBy = path.match(/^orders\/([0-9a-f-]+)\/utr$/);
+    if (paidBy && method === "POST") {
+      const utr = String(body.utr ?? "").trim();
+      if (!/^\d{12}$/.test(utr)) throw new Fail(400, "Enter the 12 digit UTR number");
+      await mutate(userKey(u.id), (x) => { const o = x.orders.find((o) => o.orderId === paidBy[1] && o.status === "PENDING"); if (!o) throw new Fail(404, "Order not found"); o.utr = utr; log(x, "UTR_SUBMITTED"); });
+      return json({ ok: true });
+    }
     if (path.startsWith("orders/") && method === "GET") {
       const o = u.orders.find((o) => o.orderId === path.slice(7));
       if (!o) throw new Fail(404, "Order not found");

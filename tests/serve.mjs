@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createApp } from "../netlify/lib/app.mjs";
 import { memoryStore } from "./memory-store.mjs";
 
-const env = { MDK_FILE_KEY: "local-test-key-0123456789-0123456789", MDK_ADMIN_EMAIL: "admin@example.com", MDK_ADMIN_PASSWORD: "admin-password-1" };
+const env = { MDK_FILE_KEY: "local-test-key-0123456789-0123456789", MDK_ADMIN_EMAIL: "admin@example.com", MDK_ADMIN_PASSWORD: "admin-password-1", MDK_UPI_ID: "test@upi" };
 const qr = async (text) => { try { return await (await import("qrcode")).default.toString(text, { type: "svg", margin: 0 }); } catch { return '<svg viewBox="0 0 10 10"><path d="M0 0h4v4H0zM6 0h4v4H6zM0 6h4v4H0zM5 5h3v3H5z"/></svg>'; } };
 const app = createApp({ store: memoryStore(), env, qr });
 const types = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", jpg: "image/jpeg", png: "image/png", webmanifest: "application/manifest+json" };

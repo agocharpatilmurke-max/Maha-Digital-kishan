@@ -21,6 +21,11 @@ g.parseFarmerId=function(text,ocr){
  const land=s.match(/(?:^|\n)\s*[A-Za-z]+\s+[A-Za-z]+\s+[A-Za-z]+\s+(\d+[\/A-Za-z0-9]*)\s+(\d+\.\d+)/);
  if(land)put("landInfo",`गट नं. ${land[1]}, क्षेत्र ${land[2]} हे.आर`);
  return out};
+// Aadhaar photo scanned on the phone: only the last 4 digits ever leave this function
+g.parseAadhaar=function(ocr){
+ const s=digits(ocr),out={},n=s.match(/(?<!\d)\d{4}[ \t]*\d{4}[ \t]*(\d{4})(?![ \t]*\d)/);if(n)out.aadhaarLast4=n[1];
+ const d=s.match(/(?:DOB|Birth|जन्म)\D{0,30}(\d{2})[\/-](\d{2})[\/-](\d{4})/i);if(d)out.dob=`${d[3]}-${d[2]}-${d[1]}`;
+ return out};
 // Finds the portrait photo among the images placed on the page; returns [x,y,w,h] in canvas pixels.
 g.findPhotoBox=async function(page,viewport){
  const list=await page.getOperatorList(),O=pdfjsLib.OPS,mul=pdfjsLib.Util.transform;

@@ -93,3 +93,9 @@ test("Farmer ID sign-in, admin issues a card, a changed card replaces the old on
   assert.equal((await farmer(`cards/${old.cardId}/download`)).status, 403);
   assert.equal((await farmer("admin/action", { action: "cash", id: "x:y" })).status, 403);
 });
+
+test("Aadhaar scan keeps only the last four digits", async () => {
+  await import("../web/assets/farmer-id.js?portal");
+  const got = globalThis.parseAadhaar("DOB : 01/02/1990\n0000 1111 2222\nVID : 9999 8888 7777 6666");
+  assert.deepEqual(got, { aadhaarLast4: "2222", dob: "1990-02-01" });
+});
